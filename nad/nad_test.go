@@ -32,6 +32,7 @@ func newFakeC338(t *testing.T) *fakeC338 {
 	f := &fakeC338{ln: ln, state: map[string]string{
 		"Main.Model": "NAD C338", "Main.Version": "1.76", "Main.Power": "On",
 		"Main.Source": "Stream", "Main.Volume": "-20.0", "Main.Mute": "Off",
+		"Main.AutoStandby": "On", "Main.AutoSense": "Off",
 	}}
 	t.Cleanup(func() { ln.Close() })
 	go func() {
@@ -107,7 +108,8 @@ func TestTextStatusAndModelDetect(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !st.IsOn() || *st.Mute || *st.Source != "Streaming" || *st.SourceToken != "Stream" ||
-		*st.VolumeDB != -20 || *st.Version != "1.76" || *st.Model != "C338" {
+		*st.VolumeDB != -20 || *st.Version != "1.76" || *st.Model != "C338" ||
+		!*st.AutoStandby || *st.AutoSense {
 		t.Fatalf("unexpected status: %+v", st)
 	}
 }
@@ -124,6 +126,8 @@ func TestTextCommandsOnWire(t *testing.T) {
 		func() error { return a.SetSource("coaxial 1") },
 		func() error { return a.SetSource("6") },
 		func() error { return a.SetMute(true) },
+		func() error { return a.SetAutoStandby(false) },
+		func() error { return a.SetAutoSense(true) },
 	}
 	for i, s := range steps {
 		if err := s(); err != nil {
@@ -133,10 +137,26 @@ func TestTextCommandsOnWire(t *testing.T) {
 	want := []string{
 		"Main.Power=Off", "Main.Volume=-45.5", "Main.Volume=12.0", "Main.Volume=0.0",
 		"Main.Volume+", "Main.Source=Coax1", "Main.Source=Opt1", "Main.Mute=On",
+		"Main.AutoStandby=Off", "Main.AutoSense=On",
 	}
 	got := f.sent()[1:] // [0] is the Main.Model? probe from Connect
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("wire lines\n got %q\nwant %q", got, want)
+	}
+}
+
+func TestAutoSettingsRefusedOffC338(t *testing.T) {
+	f := newFakeC338(t)
+	a := NewAmp("127.0.0.1", "C368", f.port(), time.Second)
+	if err := a.Connect(); err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if a.SetAutoStandby(true) == nil || a.SetAutoSense(true) == nil {
+		t.Fatal("want error on a C368")
+	}
+	if got := f.sent(); len(got) != 0 {
+		t.Fatalf("sent %q, want nothing", got)
 	}
 }
 

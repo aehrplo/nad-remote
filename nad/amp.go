@@ -220,6 +220,22 @@ func (a *Amp) SetMute(on bool) error {
 	return a.setText("Main.Mute", onOff(on))
 }
 
+// SetAutoStandby toggles the amp's own auto power-off (C338 only).
+func (a *Amp) SetAutoStandby(on bool) error { return a.setC338("Main.AutoStandby", on) }
+
+// SetAutoSense toggles the amp's own power-on by input signal (C338 only).
+func (a *Amp) SetAutoSense(on bool) error { return a.setC338("Main.AutoSense", on) }
+
+func (a *Amp) setC338(key string, on bool) error {
+	if err := a.need(); err != nil {
+		return err
+	}
+	if a.Model != "C338" {
+		return nadErr("%s is only supported on the C338, not %q", key, a.Model)
+	}
+	return a.setText(key, onOff(on))
+}
+
 func (a *Amp) SetSource(source string) error {
 	if err := a.need(); err != nil {
 		return err
@@ -402,8 +418,12 @@ func (a *Amp) GetStatus() (*Status, error) {
 	}
 
 	raw := map[string]string{}
-	for _, key := range []string{"Main.Model", "Main.Version", "Main.Power",
-		"Main.Source", "Main.Volume", "Main.Mute"} {
+	keys := []string{"Main.Model", "Main.Version", "Main.Power",
+		"Main.Source", "Main.Volume", "Main.Mute"}
+	if a.Model == "C338" { // unanswered queries on other models would stall on retries
+		keys = append(keys, "Main.AutoStandby", "Main.AutoSense")
+	}
+	for _, key := range keys {
 		r, err := a.text.Query(key, 500*time.Millisecond, 2)
 		if err != nil {
 			return nil, err
@@ -425,6 +445,12 @@ func (a *Amp) GetStatus() (*Status, error) {
 	}
 	if v, ok := raw["Main.Mute"]; ok {
 		st.Mute = ptr(strings.EqualFold(strings.TrimSpace(v), "on"))
+	}
+	if v, ok := raw["Main.AutoStandby"]; ok {
+		st.AutoStandby = ptr(strings.EqualFold(strings.TrimSpace(v), "on"))
+	}
+	if v, ok := raw["Main.AutoSense"]; ok {
+		st.AutoSense = ptr(strings.EqualFold(strings.TrimSpace(v), "on"))
 	}
 	if v, ok := raw["Main.Source"]; ok {
 		tok := strings.TrimSpace(v)

@@ -6,6 +6,8 @@
 //	nad-remote --host 192.168.1.20 volume -45   # dB, or + / -
 //	nad-remote --host 192.168.1.20 source Coax1 # token, name, or index
 //	nad-remote --host 192.168.1.20 mute on
+//	nad-remote --host 192.168.1.20 auto-standby off # C338 only
+//	nad-remote --host 192.168.1.20 auto-sense on    # C338 only
 package main
 
 import (
@@ -29,6 +31,8 @@ commands:
   volume DB|+|-     set volume in dB, or step up/down
   source NAME       select input source (name, token or index; see 'sources')
   mute on|off       mute/unmute
+  auto-standby on|off  auto power-off (C338 only)
+  auto-sense on|off    power on by input signal (C338 only)
 
 flags:
 `
@@ -80,7 +84,7 @@ func run() int {
 			fmt.Printf("%-15s  %-6s  port %d\n", d.Host, m, d.Port)
 		}
 		return 0
-	case "status", "sources", "power", "volume", "source", "mute":
+	case "status", "sources", "power", "volume", "source", "mute", "auto-standby", "auto-sense":
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", cmd)
 		fs.Usage()
@@ -164,6 +168,18 @@ func run() int {
 		}
 		if err = amp.SetMute(state == "on"); err == nil {
 			fmt.Printf("mute -> %s\n", state)
+		}
+	case "auto-standby", "auto-sense":
+		state, ok := needArg("on", "off")
+		if !ok {
+			return 2
+		}
+		set := amp.SetAutoStandby
+		if cmd == "auto-sense" {
+			set = amp.SetAutoSense
+		}
+		if err = set(state == "on"); err == nil {
+			fmt.Printf("%s -> %s\n", cmd, state)
 		}
 	}
 	if err != nil {

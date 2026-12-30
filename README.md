@@ -12,7 +12,8 @@ protocols for the **C368 / C388** and the **D 7050**, decoded from the same APK.
 ## What it controls
 
 Power on/off · volume (absolute dB + relative steps) · input source · mute ·
-status readback (model, firmware, power, source, volume, mute).
+auto standby / auto sense (C338) · status readback (model, firmware, power,
+source, volume, mute, auto standby, auto sense).
 
 ## Layout
 
@@ -86,6 +87,8 @@ nad-remote --host 192.168.1.20 volume -45            # dB
 nad-remote --host 192.168.1.20 volume -              # step down
 nad-remote --host 192.168.1.20 source Coax1          # token, name, or index
 nad-remote --host 192.168.1.20 mute on
+nad-remote --host 192.168.1.20 auto-standby off      # auto power-off (C338 only)
+nad-remote --host 192.168.1.20 auto-sense on         # power on by input signal (C338 only)
 ```
 
 Flags (`--host`, `--model`, `--port`, `--timeout`) go before the command.
@@ -105,6 +108,7 @@ amp.PowerOn()
 amp.SetVolume(-45)        // real dB, rounded to 0.5
 amp.SetSource("Coax1")    // or "Coaxial 1", or "4"
 amp.SetMute(false)
+amp.SetAutoStandby(false) // C338 only; so is SetAutoSense
 st, _ := amp.GetStatus()  // json.Marshal(st) gives the same shape as `status`
 
 // or discover
@@ -113,7 +117,7 @@ amp, err := nad.Autodiscover(5 * time.Second)
 
 `GetStatus()` returns a `*nad.Status`; each field is a pointer and `nil` when
 the amp didn't report it: `Power`, `Mute`, `Source` (friendly name),
-`SourceToken`, `VolumeDB`, `Model`, `Version`. Errors wrap `nad.ErrNAD`;
+`SourceToken`, `VolumeDB`, `Model`, `Version`, `AutoStandby`, `AutoSense`. Errors wrap `nad.ErrNAD`;
 connection failures also wrap `nad.ErrConnection`.
 
 ### Sources
@@ -262,6 +266,8 @@ Decoded from the APK; kept here so this survives without the app.
 - **TCP port 30001.** ASCII. Requests terminated with CR (`\r`); responses are
   `Key=Value` terminated with CR+LF.
 - Set: `Main.Power=On`, `Main.Volume=-45.0`, `Main.Source=Coax1`, `Main.Mute=On`
+- C338 only: `Main.AutoStandby=On`, `Main.AutoSense=On` (reported in
+  [issue #1](https://github.com/aehrplo/nad-remote/issues/1), not yet verified live here)
 - Relative: `Main.Volume+`, `Main.Volume-`
 - Query: append `?` — `Main.Power?` → `Main.Power=On`
 - Volume is **real dB** (C338 range ≈ −80.0 … +12.0, 0.5 steps). No auth/handshake.

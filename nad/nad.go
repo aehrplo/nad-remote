@@ -113,6 +113,8 @@ type Status struct {
 	Source      *string           `json:"source"`       // friendly name
 	SourceToken *string           `json:"source_token"` // on-wire token / index
 	VolumeDB    *float64          `json:"volume_db"`    // real dB
+	AutoStandby *bool             `json:"auto_standby"` // C338 only
+	AutoSense   *bool             `json:"auto_sense"`   // C338 only
 	Raw         map[string]string `json:"-"`
 }
 
